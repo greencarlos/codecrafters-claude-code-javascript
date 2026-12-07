@@ -53,7 +53,7 @@ async function main() {
   let message = response.choices[0].message;
 
   while (message.tool_calls && message.tool_calls.length > 0) {
-    mesage.push(message);
+    message.push(message);
 
     for (const toolCall of message.toolCalls) {
       if (toolCall.function.name === "Read") {

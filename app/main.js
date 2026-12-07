@@ -21,92 +21,74 @@ async function main() {
     baseURL: baseURL,
   });
 
-  const response = await client.chat.completions.create({
-    model: "anthropic/claude-haiku-4.5",
-    messages: [{ role: "user", content: prompt }],
-    max_tokens: 1000,
-    tools: [
-      {
-        type: "function",
-        function: {
-          name: "Read",
-          description: "Read and return the contents of  file",
-          parameters: {
-            type: "object",
-            properties: {
-              file_path: {
-                type: "string",
-                description: "The path to the file to read",
-              },
+  const tools = [
+    {
+      type: "function",
+      function: {
+        name: "Read",
+        description: "Read and return the contents of  file",
+        parameters: {
+          type: "object",
+          properties: {
+            file_path: {
+              type: "string",
+              description: "The path to the file to read",
             },
-            required: ["file_path"],
           },
+          required: ["file_path"],
         },
       },
-    ],
-    choices: [
-      {
-        index: 0,
-        message: {
-          role: "assistant",
-          content: null,
-          tools_calls: [
-            {
-              id: "call_abc123",
-              type: "function",
-              function: {
-                name: "Read",
-                arguments: `{\"file_path\}" : \"\path/to/file.txt\"}`,
-              },
-            },
-          ],
-        },
-        finish_reason: "tool_calls",
-      },
-    ],
+    },
+  ];
+
+  const messages = [{ role: "user", content: prompt }];
+
+  let response = await client.chat.completions.create({
+    model: "anthropic/claude-haiku-4.5",
+    messages,
+    max_tokens: 1000,
+    tools,
   });
 
-  if (!response.choices || response.choices.length === 0) {
-    throw new Error("no choices in response");
-  }
+  let message = response.choices[0].message;
 
-  const assistant_message = response.choices[0].message;
-  const tool_calls = assistant_message.tool_calls;
+  while (message.tool_calls && message.tool_calls.length > 0) {
+    mesage.push(message);
 
-  if (!tool_calls || tool_calls.length === 0) {
-    console.log(assistant_message.content);
-    return;
-  }
+    for (const toolCall of message.toolCalls) {
+      if (toolCall.function.name === "Read") {
+        const args = JSON.parse(toolCall.function.arguments);
+        const content = readFileSync(args.file_path, "utf-8");
 
-  const tool_name = tool_calls[0].function.name;
+        messages.push({
+          role: "tool",
+          tool_call_id: toolCall.id,
+          content,
+        });
+      } else {
+        messages.push({
+          role: "tool",
+          tool_call_id: toolCall.id,
+          content: "Unknown tool",
+        });
+      }
+    }
 
-  if (tool_name !== "read") {
-    console.log(assistant_message.content);
-    return;
-  }
+    response = await client.chat.completions.create({
+      model: "anthropic/claude-haiku-4.5",
+      messages,
+      max_tokens: 1000,
+      tools,
+    });
 
-  const {file_path} = JSON.parse(tools_calls[0].function.arguments);
-  const file_content = fs.readFileSync(file_path, "utf8");
-
-  messages.push(assistant_message, {
-    role: "tool",
-    tool_call_id: tool_calls[0].id,
-    content: file_content,
-  });
-
-  await get_response(model, messages, tools);
-
-  if (response.choices[0].message.tool_calls) {
-    const tool = response.choices[0].message.tool_calls[0];
-    const args = JSON.parse(tool.function.arguments);
-    const fileBuffer = readFileSync(args.file_path, "utf-8");
-    console.log(fileBuffer);
-  } else {
-    console.log(response.choices[0].message.content);
+    message = response.choices[0].message;
   }
 
   // You can use print statements as follows for debugging, they'll be visible when running tests.
-  console.error("Logs from your program will appear here!");
+  console.log(message.content ?? "");
 }
 
-main();
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

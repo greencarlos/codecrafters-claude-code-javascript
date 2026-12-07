@@ -55,7 +55,7 @@ async function main() {
   while (message.tool_calls && message.tool_calls.length > 0) {
     messages.push(message);
 
-    for (const toolCall of message.toolCalls) {
+    for (const toolCall of message.tool_calls) {
       if (toolCall.function.name === "Read") {
         const args = JSON.parse(toolCall.function.arguments);
         const content = readFileSync(args.file_path, "utf-8");

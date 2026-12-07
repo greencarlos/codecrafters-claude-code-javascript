@@ -3,6 +3,10 @@
 This is a starting point for JavaScript solutions to the
 ["Build Your own Claude Code" Challenge](https://codecrafters.io/challenges/claude-code).
 
+Run prompt:
+
+`./your_program.sh -p "Hello World"`
+
 Claude Code is an AI coding assistant that uses Large Language Models (LLMs) to
 understand code and perform actions through tool calls. In this challenge,
 you'll build your own Claude Code from scratch by implementing an LLM-powered

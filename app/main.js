@@ -70,6 +70,32 @@ async function main() {
     throw new Error("no choices in response");
   }
 
+  const assistant_message = response.choices[0].message;
+  const tool_calls = assistant_message.tool_calls;
+
+  if (!tool_calls || tool_calls.length === 0) {
+    console.log(assistant_message.content);
+    return;
+  }
+
+  const tool_name = tool_calls[0].function.name;
+
+  if (tool_name !== "read") {
+    console.log(assistant_message.content);
+    return;
+  }
+
+  const {file_path} = JSON.parse(tools_calls[0].function.arguments);
+  const file_content = fs.readFileSync(file_path, "utf8");
+
+  messages.push(assistant_message, {
+    role: "tool",
+    tool_call_id: tool_calls[0].id,
+    content: file_content,
+  });
+
+  await get_response(model, messages, tools);
+
   if (response.choices[0].message.tool_calls) {
     const tool = response.choices[0].message.tool_calls[0];
     const args = JSON.parse(tool.function.arguments);

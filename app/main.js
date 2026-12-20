@@ -1,4 +1,6 @@
 import OpenAI from "openai";
+import path from "path";
+import fs from "fs/promises";
 import "dotenv/config";
 import { readFileSync } from "fs";
 
@@ -26,7 +28,7 @@ async function main() {
       type: "function",
       function: {
         name: "Read",
-        description: "Read and return the contents of  file",
+        description: "Read and return the contents of file",
         parameters: {
           type: "object",
           properties: {
@@ -36,6 +38,21 @@ async function main() {
             },
           },
           required: ["file_path"],
+        },
+      },
+    },
+    {
+      type: "function",
+      function: {
+        name: "Write",
+        description: "Write content to a file",
+        parameters: {
+          type: "object",
+          properties: {
+            file_path: { type: "string" },
+            content: { type: "string" },
+          },
+          required: ["file_path", "content"],
         },
       },
     },
@@ -56,22 +73,27 @@ async function main() {
     messages.push(message);
 
     for (const toolCall of message.tool_calls) {
-      if (toolCall.function.name === "Read") {
-        const args = JSON.parse(toolCall.function.arguments);
-        const content = readFileSync(args.file_path, "utf-8");
+      const { name, arguments: argsString } = toolCall.function;
+      const args = JSON.parse(argsString);
+      const content = readFileSync(args.file_path, "utf-8");
+      const dir = path.dirname(args.file_path);
+      let result = "";
 
-        messages.push({
-          role: "tool",
-          tool_call_id: toolCall.id,
-          content,
-        });
+      if (name === "Read") {
+        result = await fs.readFile(args.file_path, "utf-8");
+      } else if (name === "Write") {
+        await fs.mkdir(dir, { recursive: true });
+        await fs.writeFile(args.file_path, args.content, "utf-8");
+        result = `Successfully wrote to ${args.file_path}`;
       } else {
-        messages.push({
-          role: "tool",
-          tool_call_id: toolCall.id,
-          content: "Unknown tool",
-        });
+        throw new Error(`Unkown tool: ${name}`);
       }
+
+      messages.push({
+        role: "tool",
+        tool_call_id: toolCall.id,
+        content: result,
+      });
     }
 
     response = await client.chat.completions.create({

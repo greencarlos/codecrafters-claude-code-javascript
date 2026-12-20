@@ -75,7 +75,6 @@ async function main() {
     for (const toolCall of message.tool_calls) {
       const { name, arguments: argsString } = toolCall.function;
       const args = JSON.parse(argsString);
-      const content = readFileSync(args.file_path, "utf-8");
       const dir = path.dirname(args.file_path);
       let result = "";
 
